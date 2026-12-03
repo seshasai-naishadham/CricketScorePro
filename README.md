@@ -1,44 +1,124 @@
 # CricketScore Pro
 
-A mobile-first, local-first cricket scorebook built with Next.js 16 App Router, React 19, strict TypeScript, Tailwind CSS 4, shadcn-style Radix primitives, React Hook Form, Zod, Zustand, PostgreSQL, Prisma and pdf-lib.
+A mobile-first cricket scoring app for recording matches ball by ball, reviewing scorecards and insights, and exporting a traditional scorebook PDF. Matches are saved in the browser, so scoring does not require an account or database. An optional PostgreSQL archive provides explicit server-side backup and restore.
 
-## Run
+## Features
 
-Requires Node.js 22.12+ and npm. The app works without a database.
+- Set up limited-overs matches with teams, playing XIs, substitutes, captains, wicketkeepers, toss and opening batters.
+- Record runs, extras and dismissals; change bowlers or keeper, undo deliveries and follow the live score.
+- Review scorecards, over history, both squads side by side, and match statistics.
+- Explore partnerships, worm, run-rate and Manhattan charts, with wickets marked on the worm and Manhattan.
+- Preview, print or download an A4 landscape scorebook with batting strokes, bowling analysis, run tally and insight pages.
+- Export and import JSON backups; optionally save matches to a protected PostgreSQL archive.
+- Install as a home-screen web app and score offline after the production app has been cached.
 
-```sh
+## Getting Started
+
+### Requirements
+
+- Node.js 22.12 or later within 22.x, Node 24.x, or Node 26 or later, and npm. These ranges match the installed Vitest version.
+- A modern browser. PostgreSQL and Docker are optional.
+
+Clone this repository, open its directory, and run:
+
+```bash
 npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. The first visit opens a clearly labelled, fully configured demo. Choose **New match** for a real match: required match details, both playing XIs and any substitutes, captain and wicketkeeper assignments, then the toss and opening-batter selection. Choose the opening striker and non-striker before each innings. Openers can be corrected using **Select openers** before the first delivery; keeper changes are available in the live bowling card. Not-out batters have highlighted rows and badges in the full scorecard.
+Open [http://localhost:3000](http://localhost:3000). A labelled demo match is created on the first visit. Choose **New match** to record a real game. No environment variables or database are needed for local scoring.
 
-```sh
-npm test
-npm run typecheck
+### Production Build
+
+```bash
 npm run build
 npm start
 ```
 
-This workstation initially had no Node.js. A portable runtime was downloaded to `%LOCALAPPDATA%/CricketScoreTools/node-v22.16.0-win-x64`. The VS Code development task uses it; standard installations can run the commands above. On networks with a private root certificate, Node's `--use-system-ca` flag may be required for Prisma downloads. Do not disable TLS validation.
+The build generates the Prisma client and packages a standalone Next.js server. `npm start` starts that server on port 3000 by default; set `PORT` in the environment to change it. Production mode is required to test the service worker and offline behavior.
 
-## PostgreSQL Archive
+### Commands
 
-1. Provision PostgreSQL and set `DATABASE_URL` and a long random `MATCH_API_KEY` from the environment example.
-2. Run `npx prisma migrate deploy` to apply the checked-in migration.
-3. Use **Cloud archive** in the workspace to connect with the archive key, save the active match, or restore a match.
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the development server, listening on all interfaces. |
+| `npm run build` | Generate the Prisma client and build the standalone app. |
+| `npm start` | Start the previously built production server. |
+| `npm test` | Run the Vitest suite once. |
+| `npm run typecheck` | Check TypeScript without emitting files. |
+| `npm run db:generate` | Generate the Prisma client. |
+| `npm run db:push` | Synchronize a development database with the Prisma schema. |
 
-The archive key is held in component memory only, sent in the Authorization header, and cleared when the dialog closes. Do not put it in `NEXT_PUBLIC_*`, commit it, or use the example placeholder. Cloud writes are explicit; local autosave never waits for the server. An archive key grants access to the entire club archive. This is a single-club deployment model, not multi-user SaaS authentication. Put an identity-aware gateway and rate limiting in front of internet-facing club deployments; use distinct databases/deployments for separate clubs.
+## Record a Match
 
-### Containers
+1. Select **New match** and enter the match details, teams and overs.
+2. Enter each team's 11 starting players, optional substitutes and jersey numbers; select the captain and keeper.
+3. Record the toss and select the opening striker and non-striker. Before the first delivery, **Select openers** can correct the pair.
+4. In **Live scoring**, select the bowler and record each delivery. Use the extras and wicket controls for the corresponding details. The current wicketkeeper can be changed in the bowling panel.
+5. At an innings break, select the second innings' openers and start the chase. The app calculates the target and result from the recorded deliveries.
+6. Use **Scorecard**, **Squads**, **Insights**, **Over history** and **Match info** to review the match. Open **Score sheets** or the match's score-sheet preview to print or download the PDF.
 
-Set `POSTGRES_PASSWORD` (URL-encode special characters in connection strings) and `MATCH_API_KEY`, then:
+Scores and statistics are derived from the delivery log. Use **Undo** to remove the latest recorded action when correcting a scoring mistake.
 
-```sh
+## Data, Backups and Devices
+
+Match data is saved in browser local storage after changes. It belongs to that browser and origin: different browsers, devices, hostnames, and ports such as `localhost:3000` and `localhost:3001` have separate data. Clearing site data, private browsing, or browser storage eviction can remove it.
+
+To move or back up a match:
+
+1. Select the match under **My matches**.
+2. Open **Settings** and choose **Export JSON**. The export contains the selected match, not all matches.
+3. On the destination browser or port, open **Settings** and choose **Import**, then select the JSON file. Repeat for each match.
+
+An import or archive restore replaces a local match with the same ID. Export a backup first if the destination has changes you want to keep. Avoid scoring the same match simultaneously in multiple tabs; local changes are not merged.
+
+## Mobile and Offline Use
+
+CricketScore Pro is a progressive web app (PWA), not a native App Store application. For an installable, offline-capable version, deploy the production build over HTTPS, visit it online and allow the app assets to cache:
+
+- **iPhone/iPad:** Open the HTTPS address in Safari, tap **Share**, then **Add to Home Screen**.
+- **Android:** Open the HTTPS address in a supported browser and choose **Install app** or **Add to Home screen** from its menu.
+
+Offline use depends on the assets having been cached first. The service worker requires HTTPS or localhost and is disabled in development; a phone accessing a computer's plain HTTP LAN address does not get the production offline capability. For a quick online test, connect both devices to the same network and open `http://<computer-lan-ip>:3000`; the development server and network access must remain available. Match storage is separate on each device.
+
+## Optional PostgreSQL Archive
+
+The archive is optional and is not automatic synchronization. Local scoring continues if it is unavailable.
+
+1. Provision a PostgreSQL database. If you do not already have a `.env` file, copy `.env.example` to `.env` (`cp .env.example .env` on macOS/Linux or `Copy-Item .env.example .env` in PowerShell).
+2. Set `DATABASE_URL` to the database connection string and `MATCH_API_KEY` to a long, random secret. URL-encode special characters in connection-string credentials.
+3. Apply the checked-in migrations:
+
+    ```bash
+    npx prisma migrate deploy
+    ```
+
+4. Start or restart the app with those environment variables. `npm run dev` loads the root `.env`; for the standalone production server, pass them in the process environment or run the built server with Node's env-file option:
+
+    ```bash
+    node --env-file=.env .next/standalone/server.js
+    ```
+
+5. Open **Cloud archive**, enter the key, select **Connect**, and use **Save current match** or restore an archived match.
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string for Prisma. |
+| `MATCH_API_KEY` | Server-side secret used to authorize the club archive. |
+| `POSTGRES_PASSWORD` | Database password required by Docker Compose, not by the local-only app. |
+| `PORT` | Optional standalone server listening port; defaults to `3000`. |
+
+The archive key is held in component memory, sent in the authorization header, and cleared when the dialog closes. Never commit secrets, use the example placeholder, or expose the key as a `NEXT_PUBLIC_*` variable. The key grants access to the whole club archive; this is a single-club deployment model, not multi-user authentication. Changing the key also changes the archive's workspace identifier, so plan key rotation and data migration together. Use HTTPS, access controls, rate limiting, monitoring and database backups for hosted deployments.
+
+### Docker Compose
+
+Install Docker with Compose. Set `POSTGRES_PASSWORD` and `MATCH_API_KEY` in your environment or a Compose `.env` file, then run:
+
+```bash
 docker compose up --build -d
 ```
 
-Compose starts PostgreSQL, applies migrations, and starts the non-root standalone app. Terminate HTTPS at your hosting platform/reverse proxy. Back up the database volume. The application does not create secrets or provision cloud infrastructure for you.
+Open [http://localhost:3000](http://localhost:3000). Compose starts PostgreSQL, applies the migrations, and runs the standalone app. It stores database files in the `cricket-data` volume. Because Compose uses the same password in the database configuration and connection URL, use a long alphanumeric password to avoid URL parsing problems. Terminate HTTPS at a reverse proxy or hosting platform. Back up the volume; do not remove it when stopping containers if you need the archived data.
 
 ## Architecture
 
@@ -62,6 +142,7 @@ The single scoring model powers the dashboard, scorecards, statistics, results a
 | `src/components/workspace.tsx`     | Navigation, archives, preferences, recovery, PWA registration                                   |
 | `src/components/match-setup.tsx`   | React Hook Form/Zod details, exact playing XIs, substitutes, toss                               |
 | `src/components/live-scoring.tsx`  | One-touch scoring, wicket dialogs, bowler changes, scorecards/history, innings break/completion |
+| `src/components/match-insights.tsx` | Partnership tables and over-by-over graphs |
 | `src/components/score-sheet.tsx`   | PDF preview, print/open, download, mobile fallback                                              |
 | `src/components/cloud-archive.tsx` | Protected manual database save/restore and revision conflicts                                   |
 | `src/components/ui/`               | Locally owned shadcn-style Button and accessible Radix Dialog                                   |
@@ -94,15 +175,17 @@ Scope: two-innings-per-match limited-overs cricket (one per side), 1-200 overs, 
 
 ## PDF Scorebook
 
-Client-side generation requires no server. PDFs use a traditional ruled A4 landscape scorebook layout inspired by the [provided Melbourne University reference](https://sport.unimelb.edu.au/pdfs/MU-Sport-Cricket-Scoresheet.pdf). Printed form labels remain in DM Sans and Libre Baskerville; match entries use Patrick Hand SC with their original casing preserved instead of forced uppercase. Patrick Hand SC is naturally a small-caps handwriting design. Boundary fours and sixes, wicket marks and wicket figures, and cumulative tally strokes use red ink. Four-run byes and leg byes are not treated as boundaries. Each innings has boxed match details, eleven numbered batting rows with individual scoring strokes and in/out overs, separate dismissal and bowler columns, boundary counts, fall-of-wicket boxes, extras and totals, an eight-row ten-over bowling analysis, a crossed cumulative run tally, a 50-over progress strip, scorer/captain/umpire fields, and the match result and summary. Captain and wicketkeeper designations are included. All three active fonts are embedded and cached for offline export; the handwriting font is embedded in full for reliable glyph rendering. Normal club innings fit one sheet; batting strokes, additional bowlers/overs and totals above 399 use numbered continuation sheets instead of being truncated. Exceptionally long overs have a ruled delivery-record continuation. In/out values are recorded overs, not wall-clock times. This is an independently generated club record, not an official University of Melbourne, Cricket Australia or MyCricket document.
+PDF generation runs in the browser. The A4 landscape scorebook uses ruled tables, orange headings and embedded handwriting fonts. Each innings includes match details, batting strokes, in/out overs, dismissals, bowling analysis, extras, a cumulative run tally, fall of wickets, over-by-over totals and the result. Long innings and unusually long overs continue onto additional pages rather than dropping entries.
+
+Consecutive dot balls are paired as `:`, and `>>` marks the end of a batter's innings. Boundary fours and sixes use green ink; wicket marks use red. Tally strokes use green for boundaries, black for extras and blue for other runs. The total is circled in red and the result is written in blue. Four-run byes and leg byes are not treated as batting boundaries. In/out values are recorded overs, not wall-clock times.
 
 The scorebook also appends partnership tables with starting and ending scores, plus comparative worm, run-rate and Manhattan charts. Wickets are marked on the worm and Manhattan charts.
 
-The test suite verifies A4 dimensions, actual embedded font descriptors, pagination, a full 50-over innings and scoring/PDF timing budgets. Measurements depend on hardware; test thresholds do not constitute a universal device SLA.
+The scorebook is an independently generated club record, not an official Cricket Australia or MyCricket document. Its layout draws inspiration from [this Melbourne University score sheet](https://sport.unimelb.edu.au/pdfs/MU-Sport-Cricket-Scoresheet.pdf).
 
 ## API
 
-All endpoints require `Authorization: Bearer <MATCH_API_KEY>` and return `Cache-Control: no-store`. Without database/key configuration they return 503; local scoring is unaffected. Match payloads use the shared Zod schema. Writes are limited to 5 MB; enforce matching request size and rate limits at the ingress proxy too.
+Archive endpoints require `Authorization: Bearer <MATCH_API_KEY>`. Without database/key configuration they return 503; local scoring is unaffected. Match payloads use the shared Zod schema. Writes are limited to 5 MB; enforce matching request-size limits and rate limits at the ingress proxy too. Successful responses are not cached.
 
 | Method | Path                  | Body / Response                                        |
 | ------ | --------------------- | ------------------------------------------------------ |
@@ -112,42 +195,33 @@ All endpoints require `Authorization: Bearer <MATCH_API_KEY>` and return `Cache-
 | PUT    | `/api/matches/:id`    | `{ match, revision }` -> new revision; 409 on conflict |
 | DELETE | `/api/matches/:id`    | `If-Match: <revision>` -> 204; 409 on conflict         |
 
-400 malformed JSON/ID; 401 invalid key; 404 missing match; 409 stale revision/duplicate; 413 oversized request; 422 schema failure; 428 missing deletion revision; 503 archive unavailable.
+`400` indicates malformed JSON or ID; `401` an invalid key; `404` a missing match; `409` a stale revision or duplicate; `413` an oversized request; `422` invalid match data; `428` a missing deletion revision; and `503` an unavailable archive. A revision conflict must be resolved by loading the current archive version; changes are not merged automatically.
 
-## Screen Wireframes
+For example, with `MATCH_API_KEY` set in a shell, list the first page with:
 
-```text
-MATCH SETUP                 TEAM SETUP                   TOSS
-Match name / date           [Team A] [Team B]             [Team A] [Team B]
-Venue / overs               01 Name / jersey             Toss winner
-Team A / Team B             ... 11 required names        [Bat first] [Bowl first]
-Overs presets              [+ Substitute]               Decision summary
-[Set up teams ->]           [Continue to toss ->]        [Let's play ->]
-
-LIVE SCORING (DESKTOP)
-Sidebar | Breadcrumb                           Connection / profile
-        | Match centre                          [New match]
-        | Match / teams / score / overs / RR / cricket photograph
-        | [Live scoring] [Scorecard] [Over history] [Match info]
-        | Batting card                         | Scoring pad
-        | Partnership / last wicket            | 0  1  2  3
-        | Bowling card / next bowler           | 4  5  6  dot
-        | This over / extras                   | WD NB B  LB
-        | Runs per over                        | Wicket / Undo / End
-
-LIVE (MOBILE)               INNINGS BREAK               MATCH COMPLETE
-Collapsible navigation     First innings total         Result and margin
-Match score / RR           Target and balls            Full scorecards
-Tabs                       [Start second innings]      [Score sheet ->]
-Batting card
-Large scoring pad          PDF PREVIEW
-Bowling / over / extras     A4 embedded-font report
-Runs chart                 [Print] [Download PDF]
+```bash
+curl -H "Authorization: Bearer $MATCH_API_KEY" "http://localhost:3000/api/matches?page=1"
 ```
 
-## Verification & Deployment Boundaries
+Use HTTPS rather than plain HTTP when sending archive credentials over a network.
 
-Automated tests cover scoring rules, undo, innings endings, chase/tie/runs results, all out, free hits, no-ball byes, 300-delivery performance, embedded PDF fonts and A4 pagination. TypeScript strict mode is enabled. Browser checks cover desktop/mobile layout, scoring, reload recovery and PDF creation. PostgreSQL execution and Docker deployment require infrastructure not bundled in the development machine; run the migration and API integration checks against your deployment before using the archive operationally. Deploy with HTTPS, ingress rate limits, database backups and operational monitoring.
+## Testing
+
+```bash
+npm test
+npm run typecheck
+```
+
+The Vitest suite covers scoring rules, undo, innings results, persistence, service-worker behavior, scorebook pagination and fonts, and insight calculations. Some tests include timing limits that depend on the machine. Database migrations, archive API operations, HTTPS and Docker deployment should also be tested against the target infrastructure before relying on the archive.
+
+## Troubleshooting
+
+- **A match is missing:** Check the browser, hostname and port where it was recorded. Import a JSON backup or restore it from a configured archive.
+- **Offline mode does not work:** Use a production build on HTTPS or localhost, open it online first, and verify that the browser has cached the app. Development mode does not register the service worker.
+- **Archive returns 503:** Check `DATABASE_URL`, `MATCH_API_KEY`, database connectivity and migrations. Local scoring does not require the archive.
+- **Archive returns 401 or 409:** Verify the key for 401. For 409, refresh/load the latest revision and back up local changes before resolving the conflict.
+- **The phone cannot reach the development server:** Verify both devices are on the same network, the server is running, and the computer's firewall allows the connection. `localhost` on the phone refers to the phone itself.
+- **PDF export reports missing fonts:** Open the app online to load its bundled fonts before trying offline export.
 
 ## Assets
 
