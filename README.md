@@ -44,6 +44,7 @@ The build generates the Prisma client and packages a standalone Next.js server. 
 | `npm run dev` | Start the development server, listening on all interfaces. |
 | `npm run build` | Generate the Prisma client and build the standalone app. |
 | `npm start` | Start the previously built production server. |
+| `npm run lint` | Run ESLint with the Next.js and TypeScript rules. |
 | `npm test` | Run the Vitest suite once. |
 | `npm run typecheck` | Check TypeScript without emitting files. |
 | `npm run db:generate` | Generate the Prisma client. |
@@ -205,10 +206,27 @@ curl -H "Authorization: Bearer $MATCH_API_KEY" "http://localhost:3000/api/matche
 
 Use HTTPS rather than plain HTTP when sending archive credentials over a network.
 
+## CI and Image Publishing
+
+GitHub Actions runs **CI** on pushes, pull requests and manual dispatch. It installs dependencies, generates the Prisma client, runs ESLint, TypeScript and the tests, then builds the Docker image and checks that the container serves the app. Existing lint warnings are reported without failing the build; narrowly scoped exceptions for existing component behavior are in `eslint.config.mjs`.
+
+The separate **Publish container image** workflow runs after successful CI for a push to the repository's default branch. CI retains its tested image as an artifact for one day; CD retrieves that image from the triggering run, skips outdated runs, and publishes it to GitHub Container Registry (GHCR) as `ghcr.io/<owner>/<repository>:latest` and `ghcr.io/<owner>/<repository>:sha-<full-commit-sha>`. Names are lowercase. Pull requests and manually dispatched CI runs do not publish. GitHub Actions minutes, artifact storage and GHCR usage may count against your account's limits or incur charges.
+
+To enable publishing:
+
+1. Push both workflow files to the default branch and enable GitHub Actions for the repository.
+2. Ensure repository and organization Actions settings permit the workflow to write GitHub Packages. The workflow uses the built-in `GITHUB_TOKEN`; no separate registry secret is required.
+3. Check the repository's **Actions** and **Packages** pages after CI succeeds. New GHCR packages are private by default; change package visibility or grant access as appropriate.
+
+Pull the published image with `docker pull ghcr.io/<owner>/<repository>:latest`. Private packages require `docker login ghcr.io` with a token authorized to read that package. Prefer the SHA tag for reproducible deployments.
+
+Publishing makes an image available; it does **not** deploy it to a server. A hosting platform or deployment process must pull and run the image. For the optional archive, provision PostgreSQL, apply the checked-in migrations separately, and configure `DATABASE_URL` and `MATCH_API_KEY` securely on that platform. The runtime image does not include the migration tooling.
+
 ## Testing
 
 ```bash
 npm test
+npm run lint
 npm run typecheck
 ```
 
