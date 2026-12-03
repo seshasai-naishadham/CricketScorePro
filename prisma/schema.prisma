@@ -1,0 +1,82 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model MatchRecord {
+  id          String          @id @db.Uuid
+  workspaceId String
+  name        String
+  venue       String
+  date        DateTime        @db.Date
+  overs       Int
+  status      String
+  revision    Int             @default(1)
+  snapshot    Json
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  teams       MatchTeam[]
+  innings     InningsRecord[]
+
+  @@index([workspaceId, updatedAt(sort: Desc)])
+}
+
+model MatchTeam {
+  id        String        @id @default(uuid()) @db.Uuid
+  clientKey String
+  name      String
+  shortName String
+  matchId   String        @db.Uuid
+  match     MatchRecord   @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  players   MatchPlayer[]
+
+  @@unique([matchId, clientKey])
+}
+
+model MatchPlayer {
+  id         String    @id @default(uuid()) @db.Uuid
+  clientKey  String
+  name       String
+  jersey     String?
+  substitute Boolean   @default(false)
+  position   Int
+  teamId     String    @db.Uuid
+  team       MatchTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, clientKey])
+}
+
+model InningsRecord {
+  id             String           @id @default(uuid()) @db.Uuid
+  number         Int
+  battingTeamKey String
+  bowlingTeamKey String
+  declared       Boolean          @default(false)
+  closed         Boolean          @default(false)
+  matchId        String           @db.Uuid
+  match          MatchRecord      @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  deliveries     DeliveryRecord[]
+
+  @@unique([matchId, number])
+}
+
+model DeliveryRecord {
+  id           String        @id @default(uuid()) @db.Uuid
+  clientKey    String
+  sequence     Int
+  strikerKey   String
+  bowlerKey    String
+  runs         Int
+  extra        String?
+  dismissal    String?
+  payload      Json
+  inningsId    String        @db.Uuid
+  innings      InningsRecord @relation(fields: [inningsId], references: [id], onDelete: Cascade)
+
+  @@unique([inningsId, sequence])
+  @@unique([inningsId, clientKey])
+}

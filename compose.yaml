@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cricketscore
+      POSTGRES_USER: cricket
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your environment}
+    volumes:
+      - cricket-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cricket -d cricketscore"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  migrate:
+    build:
+      context: .
+      target: builder
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: postgresql://cricket:${POSTGRES_PASSWORD}@postgres:5432/cricketscore?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://cricket:${POSTGRES_PASSWORD}@postgres:5432/cricketscore?schema=public
+      MATCH_API_KEY: ${MATCH_API_KEY:?Set a long random MATCH_API_KEY}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+volumes:
+  cricket-data:
